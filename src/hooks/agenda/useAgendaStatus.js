@@ -3,7 +3,7 @@
 // Responsabilidade: Gerenciamento de status
 // ============================================
 
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { db } from "../../services/firebase/config";
 import { doc, updateDoc } from "firebase/firestore";
 import { canChangeAppointmentStatus, getLockedAppointmentIds } from "../../utils/appointments/lockedAppointments";
@@ -14,9 +14,9 @@ export const useAgendaStatus = (appointments, setAppointments) => {
   const [lockedAppointments, setLockedAppointments] = useState(new Set());
   const hasUnsavedChanges = useRef(false);
 
-  const identifyLockedAppointments = (appointmentsList) => {
+  const identifyLockedAppointments = useCallback((appointmentsList) => {
     setLockedAppointments(getLockedAppointmentIds(appointmentsList));
-  };
+  }, []);
 
   const handleStatusChange = async (id, value) => {
     // Bloqueia se o appointment está travado
@@ -62,7 +62,7 @@ export const useAgendaStatus = (appointments, setAppointments) => {
     return lockedAppointments.has(appointmentId);
   };
 
-  const initializeStatus = (appointmentsList) => {
+  const initializeStatus = useCallback((appointmentsList) => {
     const initialStatus = {};
     appointmentsList.forEach((a) => {
       initialStatus[a.id] = a.status || "Pendente";
@@ -70,7 +70,7 @@ export const useAgendaStatus = (appointments, setAppointments) => {
     setStatusUpdates(initialStatus);
     hasUnsavedChanges.current = false;
     identifyLockedAppointments(appointmentsList);
-  };
+  }, [identifyLockedAppointments]);
 
   // Expor função para identificar locked appointments externamente
   const updateLockedAppointments = (appointmentsList) => {

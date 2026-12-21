@@ -17,3 +17,4 @@ export { cancelSubscription } from "./stripe/cancelSubscription";
 export { reactivateSubscription } from "./stripe/reactivateSubscription";
 export { validateAppointmentLimit } from "./appointments/validateAppointmentLimit";
 export { createPublicAppointment } from "./appointments/createPublicAppointment";
+export { getPublicScheduleAppointments } from "./appointments/getPublicScheduleAppointments";

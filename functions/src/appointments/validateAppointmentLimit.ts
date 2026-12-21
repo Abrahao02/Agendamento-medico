@@ -5,6 +5,7 @@
 import { onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
+import { publicWebCallableOptions } from '../constants/callablePublicAccess';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -17,12 +18,7 @@ const APPOINTMENT_STATUS_CONFIRMED = 'Confirmado';
  * Validate if a free plan user can create a new appointment
  * Checks if they've reached the monthly limit of confirmed appointments
  */
-export const validateAppointmentLimit = onCall(
-  {
-    cors: true,
-    maxInstances: 10,
-  },
-  async (request) => {
+export const validateAppointmentLimit = onCall(publicWebCallableOptions, async (request) => {
     try {
       const { doctorId } = request.data;
 
@@ -95,5 +91,4 @@ export const validateAppointmentLimit = onCall(
       });
       throw new Error(error.message || 'Erro ao validar limite de agendamentos');
     }
-  }
-);
+});

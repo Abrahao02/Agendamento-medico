@@ -3,8 +3,8 @@
 // Secure public appointment creation via Cloud Function
 // ============================================
 
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import app from '../firebase/config';
+import { httpsCallable } from 'firebase/functions';
+import { getFirebaseFunctions } from '../firebase/functionsClient';
 
 /**
  * Create public appointment via Cloud Function
@@ -20,9 +20,54 @@ import app from '../firebase/config';
  * @param {string} [data.location] - Location name (for presencial appointments)
  * @returns {Promise<{success: boolean, appointmentId?: string, error?: string}>}
  */
+/**
+ * Load minimal appointment rows for the public schedule (occupied slots, cancelled logic).
+ * Uses Cloud Function — Firestore rules block direct client reads for anonymous users.
+ *
+ * @param {string} doctorSlug - Doctor's public slug (URL segment)
+ * @returns {Promise<{ success: boolean, data?: Array, error?: string }>}
+ */
+export async function getPublicScheduleAppointments(doctorSlug) {
+  try {
+    if (!doctorSlug || typeof doctorSlug !== 'string') {
+      return { success: false, error: 'Slug do médico inválido' };
+    }
+
+    const functions = getFirebaseFunctions();
+    const fn = httpsCallable(functions, 'getPublicScheduleAppointments');
+    const result = await fn({ doctorSlug: doctorSlug.trim() });
+
+    if (result.data?.success) {
+      return {
+        success: true,
+        data: Array.isArray(result.data.appointments) ? result.data.appointments : [],
+      };
+    }
+
+    return {
+      success: false,
+      error: result.data?.error || 'Erro ao carregar horários ocupados',
+    };
+  } catch (error) {
+    let errorMessage = 'Erro ao carregar horários ocupados. Tente novamente.';
+
+    if (error.details) {
+      errorMessage =
+        error.details.message || error.details.error || error.message || errorMessage;
+    } else if (error.message) {
+      errorMessage = error.message;
+    }
+
+    return {
+      success: false,
+      error: errorMessage,
+    };
+  }
+}
+
 export async function createPublicAppointment(data) {
   try {
-    const functions = getFunctions(app);
+    const functions = getFirebaseFunctions();
     const createPublicAppointmentFunction = httpsCallable(functions, 'createPublicAppointment');
 
     // Build request payload - only include optional fields if they have values

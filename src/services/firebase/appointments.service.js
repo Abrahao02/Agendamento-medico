@@ -8,6 +8,7 @@ import {
   query,
   where,
   getDocs,
+  onSnapshot,
   serverTimestamp,
 } from "firebase/firestore";
 
@@ -269,5 +270,43 @@ export async function getAppointmentsByPatient(doctorId, patientId) {
   } catch (error) {
     logError("getAppointmentsByPatient error:", error);
     return { success: false, error: error.message };
+  }
+}
+
+/* ==============================
+   SUBSCRIBE TO APPOINTMENTS (REAL-TIME)
+================================ */
+export function subscribeToAppointments(doctorId, callback) {
+  try {
+    if (!doctorId) {
+      throw new Error("doctorId não informado");
+    }
+
+    const q = query(
+      collection(db, COLLECTIONS.APPOINTMENTS),
+      where("doctorId", "==", doctorId)
+    );
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const appointments = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+
+        callback({ success: true, data: appointments });
+      },
+      (error) => {
+        logError("subscribeToAppointments error:", error);
+        callback({ success: false, error: error.message });
+      }
+    );
+
+    return unsubscribe;
+  } catch (error) {
+    logError("subscribeToAppointments error:", error);
+    callback({ success: false, error: error.message });
+    return () => {}; // Retorna função vazia para não quebrar o código
   }
 }

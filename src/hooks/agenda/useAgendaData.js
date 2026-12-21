@@ -1,22 +1,39 @@
 // ============================================
 // 📁 src/hooks/agenda/useAgendaData.js
 // Responsabilidade: Fetch de appointments, availability e whatsapp config
+// Refatorado para usar AppointmentsContext
 // ============================================
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { auth, db } from "../../services/firebase/config";
-import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
+import { useAppointments } from "../../contexts/AppointmentsContext";
 import { getAvailability } from "../../services/firebase/availability.service";
 import { formatDateToQuery } from "../../utils/filters/dateFilters";
 import { sortAppointments } from "../../utils/filters/appointmentFilters";
-import { APPOINTMENT_STATUS } from "../../constants/appointmentStatus";
 import { logError } from "../../utils/logger/logger";
 
 export const useAgendaData = (currentDate) => {
   const user = auth.currentUser;
   const currentDateStr = formatDateToQuery(currentDate);
 
-  const [appointments, setAppointments] = useState([]);
+  // Usar appointments do Context (real-time updates)
+  const { appointments: allAppointments } = useAppointments();
+
+  // Filtrar appointments para a data atual
+  const appointments = useMemo(() => {
+    const filtered = allAppointments.filter(app => app.date === currentDateStr);
+    return sortAppointments(filtered);
+  }, [allAppointments, currentDateStr]);
+
+  // Estado para permitir atualizações locais (compatibilidade com useAgenda)
+  const [localAppointments, setLocalAppointments] = useState([]);
+
+  // Sincronizar appointments do context com estado local
+  useEffect(() => {
+    setLocalAppointments(appointments);
+  }, [appointments]);
+
   const [availability, setAvailability] = useState([]);
   const [whatsappConfig, setWhatsappConfig] = useState(null);
 
@@ -59,31 +76,6 @@ export const useAgendaData = (currentDate) => {
     fetchAvailability();
   }, [user]);
 
-  // Buscar agendamentos
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchAppointments = async () => {
-      try {
-        const q = query(
-          collection(db, "appointments"),
-          where("doctorId", "==", user.uid),
-          where("date", "==", currentDateStr)
-        );
-
-        const snapshot = await getDocs(q);
-
-        const data = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        const sorted = sortAppointments(data);
-        setAppointments(sorted);
-      } catch (err) {
-        logError("Erro ao buscar agendamentos:", err);
-      }
-    };
-
-    fetchAppointments();
-  }, [user, currentDateStr]);
-
   const refreshAvailability = async () => {
     if (!user) return;
     try {
@@ -96,8 +88,18 @@ export const useAgendaData = (currentDate) => {
     }
   };
 
+  // Função para atualizar appointments localmente (compatibilidade)
+  // O context vai atualizar automaticamente via onSnapshot
+  const setAppointments = (updater) => {
+    if (typeof updater === 'function') {
+      setLocalAppointments(updater);
+    } else {
+      setLocalAppointments(updater);
+    }
+  };
+
   return {
-    appointments,
+    appointments: localAppointments,
     setAppointments,
     availability,
     setAvailability,

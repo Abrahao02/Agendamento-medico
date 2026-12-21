@@ -79,6 +79,14 @@ export function filterByPeriodConfig(availability, periodConfig = PUBLIC_SCHEDUL
         return dayDate >= today && dayDate <= tomorrow;
       }
 
+      case PUBLIC_SCHEDULE_PERIOD.FROM_TOMORROW: {
+        // A partir de amanhã (exclui hoje)
+        const tomorrow = new Date(today);
+        tomorrow.setDate(today.getDate() + 1);
+        tomorrow.setHours(0, 0, 0, 0);
+        return dayDate >= tomorrow;
+      }
+
       default:
         // Por padrão, retorna tudo (comportamento atual)
         return day.date >= todayStr;

@@ -1,7 +1,7 @@
 import { APPOINTMENT_STATUS, STATUS_GROUPS } from "../../constants/appointmentStatus";
 import { filterAvailableSlots } from "../filters/availabilityFilters";
 import { isSlotInPast } from "../time/isSlotInPast";
-import { getSlotTime, sortSlotsByTime } from "./slotUtils";
+import { getSlotTime, normalizeTimeForComparison, sortSlotsByTime, timesEqual } from "./slotUtils";
 
 export const buildPublicScheduleAvailability = ({
   availability = [],
@@ -19,16 +19,19 @@ export const buildPublicScheduleAvailability = ({
         appt.time
     );
 
-    const bookedTimes = activeAppointments
-      .filter((appt) => appt.date === day.date && STATUS_GROUPS.ACTIVE.includes(appt.status))
-      .map((appt) => appt.time);
+    const bookedTimeSet = new Set(
+      activeAppointments
+        .filter((appt) => appt.date === day.date && STATUS_GROUPS.ACTIVE.includes(appt.status))
+        .map((appt) => normalizeTimeForComparison(appt.time))
+        .filter(Boolean)
+    );
 
     // Atualiza slots existentes para restringir localização quando há appointment cancelado
     const updatedSlots = (day.slots || []).map((slot) => {
       const slotTime = getSlotTime(slot);
-      const cancelledAppt = cancelledAppointmentsForDay.find((appt) => appt.time === slotTime);
+      const cancelledAppt = cancelledAppointmentsForDay.find((appt) => timesEqual(appt.time, slotTime));
       
-      if (cancelledAppt && !bookedTimes.includes(slotTime)) {
+      if (cancelledAppt && !bookedTimeSet.has(normalizeTimeForComparison(slotTime))) {
         // Se há appointment cancelado neste slot, restringe ao local do appointment cancelado
         const appointmentType = cancelledAppt.appointmentType || 'presencial';
         const allowedLocationIds = (appointmentType === 'presencial' && cancelledAppt.location) 
@@ -55,9 +58,9 @@ export const buildPublicScheduleAvailability = ({
 
     const cancelledSlotsNotInAvailability = cancelledAppointmentsForDay
       .filter((appt) => {
-        if (bookedTimes.includes(appt.time)) return false;
+        if (bookedTimeSet.has(normalizeTimeForComparison(appt.time))) return false;
         if (isSlotInPast(day.date, appt.time, now)) return false;
-        return !updatedSlots.some((slot) => getSlotTime(slot) === appt.time);
+        return !updatedSlots.some((slot) => timesEqual(getSlotTime(slot), appt.time));
       })
       .map((appt) => {
         // Cria objeto de slot preservando informações de localização do appointment cancelado
@@ -67,7 +70,7 @@ export const buildPublicScheduleAvailability = ({
           : [];
         
         return {
-          time: appt.time,
+          time: normalizeTimeForComparison(appt.time),
           appointmentType,
           allowedLocationIds,
         };
@@ -96,7 +99,7 @@ export const buildPublicScheduleAvailability = ({
     const hasActiveInSlot = activeAppointments.some(
       (active) =>
         active.date === appt.date &&
-        active.time === appt.time &&
+        timesEqual(active.time, appt.time) &&
         STATUS_GROUPS.ACTIVE.includes(active.status)
     );
 
@@ -114,13 +117,16 @@ export const buildPublicScheduleAvailability = ({
           appt.time
       );
 
-      const bookedTimes = activeAppointments
-        .filter((appt) => appt.date === date && STATUS_GROUPS.ACTIVE.includes(appt.status))
-        .map((appt) => appt.time);
+      const bookedTimeSetCancelled = new Set(
+        activeAppointments
+          .filter((appt) => appt.date === date && STATUS_GROUPS.ACTIVE.includes(appt.status))
+          .map((appt) => normalizeTimeForComparison(appt.time))
+          .filter(Boolean)
+      );
 
       const cancelledSlots = cancelledForDate
         .filter((appt) => {
-          if (bookedTimes.includes(appt.time)) return false;
+          if (bookedTimeSetCancelled.has(normalizeTimeForComparison(appt.time))) return false;
           return !isSlotInPast(date, appt.time, now);
         })
         .map((appt) => {
@@ -131,7 +137,7 @@ export const buildPublicScheduleAvailability = ({
             : [];
           
           return {
-            time: appt.time,
+            time: normalizeTimeForComparison(appt.time),
             appointmentType,
             allowedLocationIds,
           };
@@ -161,20 +167,24 @@ export const buildPublicScheduleAvailability = ({
       // Adiciona slots existentes
       (existing.slots || []).forEach((slot) => {
         const time = getSlotTime(slot);
-        if (time) {
-          slotsMap.set(time, typeof slot === 'object' && slot !== null ? slot : { time });
+        const key = normalizeTimeForComparison(time);
+        if (key) {
+          const normalizedSlot =
+            typeof slot === "object" && slot !== null ? { ...slot, time: key } : { time: key };
+          slotsMap.set(key, normalizedSlot);
         }
       });
       
       // Combina com novos slots, preservando restrições mais restritivas
       (day.slots || []).forEach((slot) => {
         const time = getSlotTime(slot);
-        if (!time) return;
+        const key = normalizeTimeForComparison(time);
+        if (!key) return;
         
-        const existingSlot = slotsMap.get(time);
+        const existingSlot = slotsMap.get(key);
         if (existingSlot) {
           // Se ambos são objetos, combina allowedLocationIds (interseção)
-          const newSlot = typeof slot === 'object' && slot !== null ? slot : { time };
+          const newSlot = typeof slot === 'object' && slot !== null ? { ...slot, time: key } : { time: key };
           const existingAllowed = Array.isArray(existingSlot.allowedLocationIds) 
             ? existingSlot.allowedLocationIds 
             : [];
@@ -192,13 +202,13 @@ export const buildPublicScheduleAvailability = ({
             combinedAllowed = newAllowed;
           }
           
-          slotsMap.set(time, {
-            time,
+          slotsMap.set(key, {
+            time: key,
             appointmentType: newSlot.appointmentType || existingSlot.appointmentType || 'presencial',
             allowedLocationIds: combinedAllowed,
           });
         } else {
-          slotsMap.set(time, typeof slot === 'object' && slot !== null ? slot : { time });
+          slotsMap.set(key, typeof slot === 'object' && slot !== null ? { ...slot, time: key } : { time: key });
         }
       });
       

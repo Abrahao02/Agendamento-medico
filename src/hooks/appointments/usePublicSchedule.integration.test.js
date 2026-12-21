@@ -8,8 +8,16 @@ import { renderHook, waitFor, act } from '@testing-library/react';
 import { usePublicSchedule } from './usePublicSchedule';
 import { getDoctorBySlug } from '../../services/firebase/doctors.service';
 import { getAvailability } from '../../services/firebase/availability.service';
-import { getAppointmentsByDoctor } from '../../services/firebase/appointments.service';
-import { createPublicAppointment as createPublicAppointmentService } from '../../services/appointments/publicAppointment.service';
+import {
+  getPublicScheduleAppointments,
+  createPublicAppointment as createPublicAppointmentService,
+} from '../../services/appointments/publicAppointment.service';
+
+function futureDateIso(daysFromNow = 10) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromNow);
+  return d.toISOString().split('T')[0];
+}
 
 // Mock dos serviços - usar caminhos absolutos ou relativos corretos
 vi.mock('../../services/firebase/doctors.service', () => ({
@@ -20,11 +28,8 @@ vi.mock('../../services/firebase/availability.service', () => ({
   getAvailability: vi.fn(),
 }));
 
-vi.mock('../../services/firebase/appointments.service', () => ({
-  getAppointmentsByDoctor: vi.fn(),
-}));
-
 vi.mock('../../services/appointments/publicAppointment.service', () => ({
+  getPublicScheduleAppointments: vi.fn(),
   createPublicAppointment: vi.fn(),
 }));
 
@@ -71,7 +76,7 @@ describe('usePublicSchedule Integration', () => {
       data: mockAvailability,
     });
 
-    getAppointmentsByDoctor.mockResolvedValue({
+    getPublicScheduleAppointments.mockResolvedValue({
       success: true,
       data: mockAppointments,
     });
@@ -106,7 +111,7 @@ describe('usePublicSchedule Integration', () => {
       expect(result.current.loading).toBe(false);
     });
 
-    expect(getAppointmentsByDoctor).toHaveBeenCalledWith('doctor-123');
+    expect(getPublicScheduleAppointments).toHaveBeenCalledWith('dr-teste');
   });
 
   it('deve criar agendamento com dados corretos', async () => {
@@ -243,5 +248,59 @@ describe('usePublicSchedule Integration', () => {
     expect(result.current.selectedSlot).toBeDefined();
     expect(result.current.selectedSlot.date).toBe('2024-01-15');
     expect(result.current.selectedSlot.time).toBe('10:00');
+  });
+
+  it('deve exibir apenas slots livres quando há appointments Confirmado', async () => {
+    const future = futureDateIso(14);
+    const mockAvailabilityDay = {
+      id: 'avail-future',
+      doctorId: 'doctor-123',
+      date: future,
+      slots: ['09:00', '10:00', '11:00', '14:00', '15:00'],
+    };
+
+    getAvailability.mockResolvedValue({
+      success: true,
+      data: [mockAvailabilityDay],
+    });
+
+    getPublicScheduleAppointments.mockResolvedValue({
+      success: true,
+      data: [
+        { date: future, time: '09:00', status: 'Confirmado', appointmentType: null, location: null },
+        { date: future, time: '10:00', status: 'Confirmado', appointmentType: null, location: null },
+        { date: future, time: '11:00', status: 'Confirmado', appointmentType: null, location: null },
+        { date: future, time: '14:00', status: 'Confirmado', appointmentType: null, location: null },
+      ],
+    });
+
+    const { result } = renderHook(() => usePublicSchedule('dr-teste'));
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    const day = result.current.availability.find((d) => d.date === future);
+    expect(day).toBeDefined();
+    const times = (day.slots || []).map((s) => (typeof s === 'string' ? s : s.time));
+    expect(times.length).toBe(1);
+    expect(times).toContain('15:00');
+  });
+
+  it('deve entrar em modo degradado quando getPublicScheduleAppointments falha (sem bloquear a página)', async () => {
+    getPublicScheduleAppointments.mockResolvedValue({
+      success: false,
+      error: 'Erro ao carregar horários ocupados',
+    });
+
+    const { result } = renderHook(() => usePublicSchedule('dr-teste'));
+
+    await waitFor(() => {
+      expect(result.current.loading).toBe(false);
+    });
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.publicScheduleDegraded).toBe(true);
+    expect(result.current.doctor).toEqual(mockDoctor);
   });
 });

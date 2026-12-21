@@ -1,10 +1,10 @@
 // ============================================
 // 📁 src/components/dashboard/FinancialOverviewCards/FinancialOverviewCards.jsx
-// BLOCO 1 - 3 cards principais de visão geral financeira
+// 4 cards principais de visão geral financeira
 // ============================================
 
 import React from "react";
-import { DollarSign, Clock, AlertTriangle, TrendingDown, TrendingUp } from "lucide-react";
+import { Wallet, CheckCircle, TrendingDown, TrendingUp } from "lucide-react";
 import StatsCard from "../StatsCard";
 import { formatCurrency } from "../../../utils/formatter/formatCurrency";
 import "./FinancialOverviewCards.css";
@@ -16,28 +16,24 @@ export default function FinancialOverviewCards({
   totalExpenses = 0,
   netIncome = 0,
 }) {
+  // Total previsto = Recebido + A receber + Em risco
+  const totalPredicted = received + toReceive + atRisk;
+
   return (
     <div className="financial-overview-cards">
       <StatsCard
-        icon={DollarSign}
+        icon={Wallet}
+        value={formatCurrency(totalPredicted)}
+        title="Total previsto"
+        subtitle="Receita esperada"
+        color="blue"
+      />
+      <StatsCard
+        icon={CheckCircle}
         value={formatCurrency(received)}
         title="Recebido"
         subtitle="Consultas pagas"
         color="green"
-      />
-      <StatsCard
-        icon={Clock}
-        value={formatCurrency(toReceive)}
-        title="A receber"
-        subtitle="Confirmadas futuras"
-        color="blue"
-      />
-      <StatsCard
-        icon={AlertTriangle}
-        value={formatCurrency(atRisk)}
-        title="Em risco"
-        subtitle="Pendentes / faltas"
-        color="amber"
       />
       <StatsCard
         icon={TrendingDown}
@@ -47,11 +43,11 @@ export default function FinancialOverviewCards({
         color="red"
       />
       <StatsCard
-        icon={netIncome >= 0 ? TrendingUp : TrendingDown}
+        icon={TrendingUp}
         value={formatCurrency(netIncome)}
         title="Lucro Líquido"
         subtitle="Recebido - Gastos"
-        color={netIncome >= 0 ? "green" : "red"}
+        color="blue"
       />
     </div>
   );

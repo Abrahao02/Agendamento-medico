@@ -254,10 +254,12 @@ npx playwright test --ui
 ## CI/CD
 
 Os testes são executados automaticamente no GitHub Actions em:
-- Push para `main` ou `develop`
-- Pull Requests para `main` ou `develop`
+- Push para `main`, `develop` ou `v10.0`
+- Pull Requests para `main`, `develop` ou `v10.0`
 
-Arquivo de configuração: `.github/workflows/test.yml`
+Arquivo de configuração: `.github/workflows/ci.yml`
+
+O CI executa lint, testes unitários/de integração, cobertura e builds; os E2E continuam sendo executados separadamente com mocks. O workflow de Hosting oferece apenas build manual, sem deploy.
 
 ## Troubleshooting
 

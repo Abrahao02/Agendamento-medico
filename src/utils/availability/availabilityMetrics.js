@@ -1,12 +1,12 @@
 import { APPOINTMENT_STATUS, STATUS_GROUPS } from "../../constants/appointmentStatus";
 import { getBookedSlotsForDate } from "../appointments/getBookedSlots";
-import { getSlotTime, getSlotTimes, sortSlotTimes } from "./slotUtils";
+import { getSlotTime, getSlotTimes, normalizeTimeForComparison, sortSlotTimes } from "./slotUtils";
 
 export const getAvailableSlotTimesForDate = ({ slots = [], appointments = [], date }) => {
   if (!date) return [];
-  const bookedSlots = getBookedSlotsForDate(appointments, date);
+  const bookedSlots = new Set(getBookedSlotsForDate(appointments, date));
   return sortSlotTimes(
-    getSlotTimes(slots).filter((time) => !bookedSlots.includes(time))
+    getSlotTimes(slots).filter((time) => !bookedSlots.has(normalizeTimeForComparison(time)))
   );
 };
 
@@ -24,8 +24,11 @@ export const getCancelledSlotTimesNotInAvailability = ({
   const cancelledTimes = getCancelledAppointmentsForDate({ appointments, date }).map(
     (appt) => appt.time
   );
-  return cancelledTimes.filter((time) =>
-    !(slots || []).some((slot) => getSlotTime(slot) === time)
+  return cancelledTimes.filter(
+    (time) =>
+      !(slots || []).some((slot) =>
+        normalizeTimeForComparison(getSlotTime(slot)) === normalizeTimeForComparison(time)
+      )
   );
 };
 

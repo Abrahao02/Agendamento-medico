@@ -88,14 +88,18 @@ export default function useAgenda(currentDate) {
     handleStatusChange,
   });
 
-  // Carregar dados dos pacientes quando appointments mudarem
+  // Criar um identificador único para os appointments (evita loops)
+  const appointmentsKey = useMemo(() => {
+    return appointments.map(a => a.id).sort().join(',');
+  }, [appointments]);
+
+  // Carregar dados dos pacientes quando appointments ou data mudarem
   useEffect(() => {
     if (appointments.length > 0) {
       loadPatientData(appointments);
       initializeStatus(appointments);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appointments.length]);
+  }, [appointmentsKey, currentDateStr, loadPatientData, initializeStatus, appointments]);
 
   // Remover slot livre
   const handleRemoveSlot = async (slotTime) => {
