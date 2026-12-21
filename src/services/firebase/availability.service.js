@@ -75,18 +75,18 @@ export async function saveAvailability(doctorId, date, slot) {
       const existingSlots = docSnap.data().slots || [];
       
       // Check if slot with same time already exists
-      const exists = existingSlots.some(s => isSameSlot(s, slotData));
-      
-      if (exists) {
-        // Update existing slot if it's an object format
+      const existingSlot = existingSlots.find(s => isSameSlot(s, slotData));
+
+      if (existingSlot) {
+        // Update existing slot based on format combination
         if (typeof slotData === "object") {
-          const updatedSlots = existingSlots.map(s => 
+          // New format: update slot (works for both legacy→new migration and object→object update)
+          const updatedSlots = existingSlots.map(s =>
             isSameSlot(s, slotData) ? slotData : s
           );
           await updateDoc(availabilityRef, { slots: updatedSlots });
-        } else {
-          // Legacy format - slot already exists, no change needed
         }
+        // Legacy format (string) and slot already exists: no change needed
       } else {
         // Add new slot
         await updateDoc(availabilityRef, { 

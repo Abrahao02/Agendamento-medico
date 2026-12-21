@@ -22,5 +22,24 @@ service cloud.firestore {
                           && resource.data.doctorId == request.auth.uid;
       allow delete: if false;
     }
+
+    match /expenses/{expenseId} {
+      // ✅ SECURITY: Only authenticated doctors can manage their own expenses
+      allow create: if request.auth != null
+                    && request.resource.data.doctorId == request.auth.uid
+                    && request.resource.data.keys().hasAll(['description', 'value', 'date', 'location'])
+                    && request.resource.data.value is number
+                    && request.resource.data.value >= 0;
+
+      allow read: if request.auth != null
+                  && resource.data.doctorId == request.auth.uid;
+
+      allow update: if request.auth != null
+                    && resource.data.doctorId == request.auth.uid
+                    && request.resource.data.doctorId == request.auth.uid;
+
+      allow delete: if request.auth != null
+                    && resource.data.doctorId == request.auth.uid;
+    }
   }
 }

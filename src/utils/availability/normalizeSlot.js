@@ -40,15 +40,15 @@ export function normalizeSlot(slot, doctorConfig = null) {
       : "presencial";
 
     // For legacy slots, if doctor has only one location, auto-assign it
+    // For multiple locations, leave empty (legacy slots = no restriction, any location is valid)
     let allowedLocationIds = [];
     if (appointmentType === "presencial" && doctorConfig?.appointmentTypeConfig?.locations) {
       const locations = doctorConfig.appointmentTypeConfig.locations;
       if (locations.length === 1) {
         allowedLocationIds = [locations[0].name];
-      } else if (locations.length > 1) {
-        // For multiple locations, include all (legacy behavior: all locations allowed)
-        allowedLocationIds = locations.map(loc => loc.name);
       }
+      // For multiple locations: DO NOT auto-fill - leave empty to indicate "any location"
+      // This prevents the bug where deleting an appointment shows 3 locations
     }
 
     return {

@@ -1,55 +1,68 @@
 // src/hooks/useAllAppointments.js
-import { useState, useEffect, useMemo, useCallback } from "react";
+// Refatorado para usar AppointmentsContext
+import { useState, useMemo, useCallback } from "react";
+import { doc, updateDoc } from "firebase/firestore";
 import { db } from "../../services/firebase/config";
-import { collection, query, where, getDocs, doc, updateDoc } from "firebase/firestore";
-import { filterAppointments, sortAppointments } from "../../utils/filters/appointmentFilters";
+import { useAppointments } from "../../contexts/AppointmentsContext";
+import { filterAppointments } from "../../utils/filters/appointmentFilters";
 import { groupAppointmentsByPatient } from "../../utils/filters/patientGrouping";
 import { generateYearRange } from "../../utils/helpers/yearHelpers";
-import { STATUS_GROUPS } from "../../constants/appointmentStatus";
-import { PatientService } from "../../services/firebase";
 import { subscribeToPatients } from "../../services/firebase/patients.service";
-import { canChangeAppointmentStatus, getLockedAppointmentIds } from "../../utils/appointments/lockedAppointments";
+import { canChangeAppointmentStatus } from "../../utils/appointments/lockedAppointments";
 import { logError, logWarning } from "../../utils/logger/logger";
 import { useToast } from "../../components/common/Toast";
+import { useEffect } from "react";
 
 export default function useAllAppointments(user) {
   const toast = useToast();
   const today = new Date();
-  const currentMonth = today.getMonth() + 1;
   const currentYear = today.getFullYear();
 
-  // STATE
-  const [appointments, setAppointments] = useState([]);
+  // Usar appointments do Context (real-time updates)
+  const {
+    appointments: contextAppointments,
+    loading: contextLoading,
+    lockedAppointments,
+    isAppointmentLocked,
+    refreshAppointments,
+  } = useAppointments();
+
+  // STATE - Mantém estado local para filtros e UI
   const [patientsMap, setPatientsMap] = useState({});
   const [statusFilter, setStatusFilter] = useState("Todos");
   const [searchTerm, setSearchTerm] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [selectedMonth, setSelectedMonth] = useState(null); // null = "Todos" (todos os meses)
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [expandedPatients, setExpandedPatients] = useState(new Set());
   const [changedIds, setChangedIds] = useState(new Set());
   const [saving, setSaving] = useState(false);
-  const [loadingData, setLoadingData] = useState(true);
-  const [lockedAppointments, setLockedAppointments] = useState(new Set());
 
-  const identifyLockedAppointments = useCallback((appointmentsList) => {
-    setLockedAppointments(getLockedAppointmentIds(appointmentsList));
-  }, []);
+  // Estado local para mudanças pendentes (antes de salvar)
+  const [pendingChanges, setPendingChanges] = useState({});
 
+  // Combinar appointments do context com mudanças pendentes locais
+  const appointments = useMemo(() => {
+    return contextAppointments.map(app => {
+      if (pendingChanges[app.id]) {
+        return { ...app, status: pendingChanges[app.id] };
+      }
+      return app;
+    });
+  }, [contextAppointments, pendingChanges]);
+
+  // Subscribe to patients for name resolution
   useEffect(() => {
     if (!user) return;
 
     const unsubscribe = subscribeToPatients(user.uid, (patientsResult) => {
       if (patientsResult.success) {
-        // Criar mapa de WhatsApp -> Nome atualizado
         const map = {};
         patientsResult.data.forEach((patient) => {
-          // Usar referenceName se existir, senão usar name
           const displayName = patient.referenceName?.trim() || patient.name;
           map[patient.whatsapp] = displayName;
         });
-        
         setPatientsMap(map);
       }
     });
@@ -60,33 +73,6 @@ export default function useAllAppointments(user) {
       }
     };
   }, [user]);
-
-  // FETCH
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchAppointments = async () => {
-      setLoadingData(true);
-      try {
-        const q = query(
-          collection(db, "appointments"),
-          where("doctorId", "==", user.uid)
-        );
-        const snapshot = await getDocs(q);
-        const data = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-        const sorted = sortAppointments(data);
-        setAppointments(sorted);
-        
-        identifyLockedAppointments(sorted);
-      } catch (err) {
-        logError("Erro ao buscar agendamentos:", err);
-      } finally {
-        setLoadingData(false);
-      }
-    };
-
-    fetchAppointments();
-  }, [user, identifyLockedAppointments]);
 
   // FILTRO PRINCIPAL
   const filteredAppointments = useMemo(() => {
@@ -102,7 +88,7 @@ export default function useAllAppointments(user) {
 
   const patientsData = useMemo(() => {
     const grouped = groupAppointmentsByPatient(filteredAppointments);
-    
+
     return grouped.map((patient) => {
       const updatedName = patientsMap[patient.whatsapp];
       if (updatedName) {
@@ -150,29 +136,27 @@ export default function useAllAppointments(user) {
       return;
     }
 
-    setAppointments((prev) => {
-      const updated = prev.map((app) => (app.id === id ? { ...app, status: newStatus } : app));
-      
-      identifyLockedAppointments(updated);
-      
-      return updated;
-    });
-    
-    setChangedIds((prev) => new Set([...prev, id]));
-  }, [appointments, lockedAppointments, identifyLockedAppointments, toast]);
+    // Armazenar mudança pendente localmente
+    setPendingChanges((prev) => ({
+      ...prev,
+      [id]: newStatus,
+    }));
 
-  const isAppointmentLocked = useCallback((appointmentId) => {
-    return lockedAppointments.has(appointmentId);
-  }, [lockedAppointments]);
+    setChangedIds((prev) => new Set([...prev, id]));
+  }, [appointments, lockedAppointments, toast]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const updates = appointments
-        .filter((app) => changedIds.has(app.id))
-        .map((app) => updateDoc(doc(db, "appointments", app.id), { status: app.status }));
+      // Salvar todas as mudanças pendentes no Firebase
+      const updates = Object.entries(pendingChanges).map(([id, status]) =>
+        updateDoc(doc(db, "appointments", id), { status })
+      );
 
       await Promise.all(updates);
+
+      // Limpar mudanças pendentes (o context vai atualizar via onSnapshot)
+      setPendingChanges({});
       setChangedIds(new Set());
       toast.success("Alterações salvas com sucesso!");
     } catch (err) {
@@ -188,9 +172,9 @@ export default function useAllAppointments(user) {
     setSearchTerm("");
     setStartDate("");
     setEndDate("");
-    setSelectedMonth(currentMonth);
+    setSelectedMonth(null); // null = "Todos" (todos os meses)
     setSelectedYear(currentYear);
-  }, [currentMonth, currentYear]);
+  }, [currentYear]);
 
   // STATS
   const stats = useMemo(() => {
@@ -203,7 +187,7 @@ export default function useAllAppointments(user) {
   const availableYears = useMemo(() => generateYearRange(1), []);
 
   return {
-    loadingData,
+    loadingData: contextLoading,
     patientsData,
     appointments,
     statusFilter,
@@ -230,5 +214,6 @@ export default function useAllAppointments(user) {
     stats,
     lockedAppointments,
     isAppointmentLocked,
+    refreshAppointments,
   };
 }

@@ -301,3 +301,45 @@
     text-align: center;
   }
 }
+
+/* Modo degradado: sem verificação de ocupação (Cloud Function indisponível) */
+.public-schedule-degraded {
+  margin-bottom: var(--spacing-xl);
+  border: 1px solid var(--warning-300, #fcd34d);
+  background: var(--warning-50, #fffbeb);
+}
+
+.public-schedule-degraded-inner {
+  display: flex;
+  gap: var(--spacing-md);
+  align-items: flex-start;
+}
+
+.public-schedule-degraded-inner svg {
+  flex-shrink: 0;
+  color: var(--warning-600, #d97706);
+}
+
+.public-schedule-degraded-title {
+  margin: 0 0 var(--spacing-sm) 0;
+  font-size: var(--text-lg);
+  color: var(--text-primary);
+}
+
+.public-schedule-degraded-text {
+  margin: 0 0 var(--spacing-md) 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.public-schedule-degraded-cta {
+  display: inline-block;
+  font-weight: var(--font-semibold);
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.public-schedule-degraded-cta:hover {
+  text-decoration: none;
+}

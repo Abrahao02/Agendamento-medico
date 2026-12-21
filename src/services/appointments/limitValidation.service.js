@@ -3,8 +3,8 @@
 // Service to validate appointment limits via Firebase Functions
 // ============================================
 
-import { getFunctions, httpsCallable } from 'firebase/functions';
-import app from '../firebase/config';
+import { httpsCallable } from 'firebase/functions';
+import { getFirebaseFunctions } from '../firebase/functionsClient';
 import { logError } from '../../utils/logger/logger';
 
 /**
@@ -14,7 +14,7 @@ import { logError } from '../../utils/logger/logger';
  */
 export async function validateAppointmentLimit(doctorId) {
   try {
-    const functions = getFunctions(app);
+    const functions = getFirebaseFunctions();
     const validateLimitFunction = httpsCallable(functions, 'validateAppointmentLimit');
 
     const result = await validateLimitFunction({

@@ -3,7 +3,7 @@
 // Responsabilidade: Gerenciamento de pacientes
 // ============================================
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { auth } from "../../services/firebase/config";
 import * as PatientService from "../../services/firebase/patients.service";
 import { cleanWhatsapp } from "../../utils/whatsapp/cleanWhatsapp";
@@ -14,7 +14,9 @@ export const useAgendaPatients = () => {
   const [referenceNames, setReferenceNames] = useState({});
   const [patientStatus, setPatientStatus] = useState({});
 
-  const loadPatientData = async (appointmentsList) => {
+  const loadPatientData = useCallback(async (appointmentsList) => {
+    if (!user || !appointmentsList?.length) return;
+
     const names = {};
     const status = {};
 
@@ -42,7 +44,7 @@ export const useAgendaPatients = () => {
 
     setReferenceNames(names);
     setPatientStatus(status);
-  };
+  }, [user]);
 
   const handleAddPatient = async (appt) => {
     if (!user) return { success: false, error: "Usuário não autenticado" };

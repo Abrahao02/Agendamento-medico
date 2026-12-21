@@ -1,13 +1,14 @@
 // src/hooks/usePublicSchedule.js - REFATORADO
+// Opcional: VITE_PUBLIC_SCHEDULE_SKIP_OCCUPIED_FETCH=1 — não chama getPublicScheduleAppointments (só modo degradado + WhatsApp).
 import { useEffect, useState, useMemo } from "react";
 
 // Services
 import { getDoctorBySlug } from "../../services/firebase/doctors.service";
 import { getAvailability } from "../../services/firebase/availability.service";
-import { 
-  getAppointmentsByDoctor
-} from "../../services/firebase/appointments.service";
-import { createPublicAppointment as createPublicAppointmentService } from "../../services/appointments/publicAppointment.service";
+import {
+  getPublicScheduleAppointments,
+  createPublicAppointment as createPublicAppointmentService,
+} from "../../services/appointments/publicAppointment.service";
 import { sendAppointmentEmail } from "../../services/api/email.service";
 import formatDate from "../../utils/formatter/formatDate";
 
@@ -40,6 +41,7 @@ import { filterSlotsByLocation } from "../../utils/filters/slotFilters";
 import { getAvailableLocationsWithInfo } from "../../utils/locations/locationHelpers";
 import { normalizeSlotsArray } from "../../utils/availability/normalizeSlot";
 import { buildPublicScheduleAvailability } from "../../utils/availability/publicScheduleAvailability";
+import { sanitizePublicAppointmentsArray } from "../../utils/appointments/publicScheduleRowSanitize";
 
 export const usePublicSchedule = (slug) => {
   const [doctor, setDoctor] = useState(null);
@@ -48,6 +50,8 @@ export const usePublicSchedule = (slug) => {
   const [allAppointments, setAllAppointments] = useState([]); // ✅ Todos os appointments (incluindo cancelados)
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  /** Sem ocupação confiável: não exibir escolha de horário (evita dupla marcação). */
+  const [publicScheduleDegraded, setPublicScheduleDegraded] = useState(false);
 
   const [attendedPatientsCount, setAttendedPatientsCount] = useState(0);
   const [limitReached, setLimitReached] = useState(false);
@@ -63,6 +67,11 @@ export const usePublicSchedule = (slug) => {
     const load = async () => {
       setLoading(true);
       setError(null);
+      setPublicScheduleDegraded(false);
+
+      const skipOccupiedFetch =
+        import.meta.env.VITE_PUBLIC_SCHEDULE_SKIP_OCCUPIED_FETCH === "true" ||
+        import.meta.env.VITE_PUBLIC_SCHEDULE_SKIP_OCCUPIED_FETCH === "1";
 
       try {
         // 1. Carrega médico
@@ -86,29 +95,42 @@ export const usePublicSchedule = (slug) => {
           setAvailability(filteredByPeriod);
         }
 
-        const appointmentsResult = await getAppointmentsByDoctor(doctorData.id);
-        
-        if (appointmentsResult.success) {
-          // ✅ Carrega TODOS os appointments futuros (incluindo cancelados para mostrar slots livres)
-          const futureAppointments = filterAppointments(appointmentsResult.data, {
-            futureOnly: true,
-            statusFilter: "Todos"
-          });
-          
-          // ✅ Para validações, usa apenas ACTIVE
-          const activeAppointments = futureAppointments.filter(a => STATUS_GROUPS.ACTIVE.includes(a.status));
-          setAppointments(activeAppointments);
-          
-          // ✅ Guarda todos os appointments (incluindo cancelados) para incluir slots cancelados
-          setAllAppointments(futureAppointments);
+        if (skipOccupiedFetch) {
+          setAppointments([]);
+          setAllAppointments([]);
+          setAttendedPatientsCount(0);
+          setLimitReached(false);
+          setPublicScheduleDegraded(true);
+        } else {
+          const appointmentsResult = await getPublicScheduleAppointments(doctorData.slug);
 
-          // Calculate limit
-          const plan = doctorData.plan || "free";
-          const count = calculateMonthlyAppointmentsCount(appointmentsResult.data);
-          setAttendedPatientsCount(count);
-          setLimitReached(checkLimitReached(plan, count));
+          if (!appointmentsResult.success) {
+            logError("Agenda pública: ocupação indisponível (modo degradado)", appointmentsResult.error);
+            setAppointments([]);
+            setAllAppointments([]);
+            setAttendedPatientsCount(0);
+            setLimitReached(false);
+            setPublicScheduleDegraded(true);
+          } else {
+            const sanitizedRows = sanitizePublicAppointmentsArray(appointmentsResult.data);
+
+            const futureAppointments = filterAppointments(sanitizedRows, {
+              futureOnly: true,
+              statusFilter: "Todos",
+            });
+
+            const activeAppointments = futureAppointments.filter((a) =>
+              STATUS_GROUPS.ACTIVE.includes(a.status)
+            );
+            setAppointments(activeAppointments);
+            setAllAppointments(futureAppointments);
+
+            const plan = doctorData.plan || "free";
+            const count = calculateMonthlyAppointmentsCount(sanitizedRows);
+            setAttendedPatientsCount(count);
+            setLimitReached(checkLimitReached(plan, count));
+          }
         }
-
       } catch (err) {
         logError("Erro ao carregar agenda pública:", err);
         setError(err.message || "Erro ao carregar dados");
@@ -224,6 +246,12 @@ export const usePublicSchedule = (slug) => {
         throw new Error("Atenção: você chegou ao limite permitido de consultas atendidas no mês.");
       }
 
+      if (publicScheduleDegraded) {
+        throw new Error(
+          "Agendamento online está temporariamente indisponível. Use o WhatsApp do profissional para combinar horário."
+        );
+      }
+
       if (!selectedSlot || !selectedSlot.date || !selectedSlot.time) {
         throw new Error("Nenhum horário selecionado.");
       }
@@ -271,13 +299,6 @@ export const usePublicSchedule = (slug) => {
       setSelectedDay(null);
       setSelectedSlot(null);
 
-      // Log para debug - verificar se o valor está sendo recebido
-      logError("DEBUG - Appointment value received:", {
-        value: result.value,
-        appointmentType: formData.appointmentType,
-        location: formData.location,
-      });
-
       // Envia email (opcional - value is calculated server-side and returned in result)
       sendAppointmentEmail({
         doctor,
@@ -317,6 +338,7 @@ export const usePublicSchedule = (slug) => {
     availableLocations,
     loading,
     error,
+    publicScheduleDegraded,
 
     attendedPatientsCount,
     limitReached,

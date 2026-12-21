@@ -20,6 +20,7 @@
 import { onCall } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
+import { publicWebCallableOptions } from '../constants/callablePublicAccess';
 
 if (!admin.apps.length) {
   admin.initializeApp();
@@ -46,12 +47,7 @@ function isActiveStatus(status: string): boolean {
 /**
  * Validate and create public appointment
  */
-export const createPublicAppointment = onCall(
-  {
-    cors: true,
-    maxInstances: 10,
-  },
-  async (request) => {
+export const createPublicAppointment = onCall(publicWebCallableOptions, async (request) => {
     try {
       const {
         doctorSlug,
@@ -355,5 +351,4 @@ export const createPublicAppointment = onCall(
       // Return user-friendly error message
       throw new Error(error.message || 'Erro ao criar agendamento. Tente novamente.');
     }
-  }
-);
+});

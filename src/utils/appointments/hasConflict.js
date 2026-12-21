@@ -3,6 +3,7 @@
 // ============================================
 
 import { STATUS_GROUPS, APPOINTMENT_STATUS } from "../../constants/appointmentStatus";
+import { timesEqual } from "../availability/slotUtils";
 
 /**
  * Verifica se já existe um agendamento ATIVO no horário
@@ -30,7 +31,7 @@ export function hasAppointmentConflict(appointments, date, time) {
   
   return appointments.some(apt => 
     apt.date === date && 
-    apt.time === time &&
+    timesEqual(apt.time, time) &&
     apt.status !== APPOINTMENT_STATUS.CANCELLED && // ✅ Exclui explicitamente "Cancelado"
     STATUS_GROUPS.ACTIVE.includes(apt.status)
   );

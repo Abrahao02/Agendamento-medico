@@ -5,6 +5,7 @@
 import { getTodayString } from "./dateFilters";
 import { STATUS_GROUPS, APPOINTMENT_STATUS } from "../../constants/appointmentStatus";
 import { isSlotInPast } from "../time/isSlotInPast";
+import { normalizeTimeForComparison } from "../availability/slotUtils";
 
 /**
  * Helper to extract time from slot (handles both string and object formats)
@@ -26,21 +27,26 @@ export const filterAvailableSlots = (availability, appointments) => {
 
   return availability
     .map(day => {
-      const bookedSlots = appointments
-        .filter(a => 
-          a.date === day.date && 
-          a.status !== APPOINTMENT_STATUS.CANCELLED && // ✅ Exclui explicitamente "Cancelado"
-          STATUS_GROUPS.ACTIVE.includes(a.status)
-        )
-        .map(a => a.time);
+      const bookedSlots = new Set(
+        appointments
+          .filter(
+            (a) =>
+              a.date === day.date &&
+              a.status !== APPOINTMENT_STATUS.CANCELLED &&
+              STATUS_GROUPS.ACTIVE.includes(a.status)
+          )
+          .map((a) => normalizeTimeForComparison(a.time))
+          .filter(Boolean)
+      );
 
       // Retorna apenas slots livres (handles both string and object formats)
       return {
         ...day,
-        slots: (day.slots || []).filter(slot => {
+        slots: (day.slots || []).filter((slot) => {
           const slotTime = getSlotTime(slot);
-          return slotTime && !bookedSlots.includes(slotTime);
-        })
+          const key = normalizeTimeForComparison(slotTime);
+          return key && !bookedSlots.has(key);
+        }),
       };
     })
     .filter(day => day.slots.length > 0); // Remove dias sem slots
@@ -237,15 +243,27 @@ export const getAvailableSlotsForDate = (availability, appointments, date) => {
     return [];
   }
 
-  const bookedSlots = appointments
-    .filter(a => 
-      a.date === date && 
-      a.status !== APPOINTMENT_STATUS.CANCELLED && // ✅ Exclui explicitamente "Cancelado"
-      STATUS_GROUPS.ACTIVE.includes(a.status)
-    )
-    .map(a => a.time);
+  const bookedSlots = new Set(
+    appointments
+      .filter(
+        (a) =>
+          a.date === date &&
+          a.status !== APPOINTMENT_STATUS.CANCELLED &&
+          STATUS_GROUPS.ACTIVE.includes(a.status)
+      )
+      .map((a) => normalizeTimeForComparison(a.time))
+      .filter(Boolean)
+  );
 
-  return dayAvailability.slots
-    .filter(slot => !bookedSlots.includes(slot))
-    .sort();
+  return (dayAvailability.slots || [])
+    .filter((slot) => {
+      const slotTime = getSlotTime(slot);
+      const key = normalizeTimeForComparison(slotTime);
+      return key && !bookedSlots.has(key);
+    })
+    .sort((a, b) =>
+      normalizeTimeForComparison(getSlotTime(a)).localeCompare(
+        normalizeTimeForComparison(getSlotTime(b))
+      )
+    );
 };

@@ -3,6 +3,7 @@
 // ============================================
 
 import { STATUS_GROUPS, APPOINTMENT_STATUS } from "../../constants/appointmentStatus";
+import { normalizeTimeForComparison } from "../availability/slotUtils";
 
 /**
  * Retorna horários OCUPADOS em uma data específica
@@ -26,12 +27,14 @@ export function getBookedSlotsForDate(appointments, date) {
   if (!Array.isArray(appointments)) return [];
   
   return appointments
-    .filter(apt => 
-      apt.date === date && 
-      apt.time &&
-      apt.status !== APPOINTMENT_STATUS.CANCELLED && // ✅ Exclui explicitamente "Cancelado"
-      STATUS_GROUPS.ACTIVE.includes(apt.status)
+    .filter(
+      (apt) =>
+        apt.date === date &&
+        apt.time &&
+        apt.status !== APPOINTMENT_STATUS.CANCELLED &&
+        STATUS_GROUPS.ACTIVE.includes(apt.status)
     )
-    .map(apt => apt.time)
+    .map((apt) => normalizeTimeForComparison(apt.time))
+    .filter(Boolean)
     .sort();
 }

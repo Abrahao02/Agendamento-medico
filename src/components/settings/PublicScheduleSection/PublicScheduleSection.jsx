@@ -1,5 +1,5 @@
 import { Calendar, ChevronDown } from "lucide-react";
-import { getPeriodOptions } from "../../../constants/publicScheduleConfig";
+import { getPeriodOptions, getGroupedPeriodOptions } from "../../../constants/publicScheduleConfig";
 import { useCollapsibleSection } from "../../../hooks/common/useCollapsibleSection";
 import "./PublicScheduleSection.css";
 
@@ -42,10 +42,14 @@ export default function PublicScheduleSection({
               onChange={(e) => onUpdateField("period", e.target.value)}
               className="settings-select"
             >
-              {getPeriodOptions().map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
+              {Object.entries(getGroupedPeriodOptions()).map(([groupName, options]) => (
+                <optgroup key={groupName} label={groupName}>
+                  {options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             {selectedOption && (
