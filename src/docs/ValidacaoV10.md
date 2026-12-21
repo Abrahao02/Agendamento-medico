@@ -24,7 +24,7 @@ Registro da revisão de 21/12/2026. Este documento descreve verificações locai
 | Configuração Firebase | JSON válido; arquivos de regras e índices explicitados |
 | Inspeção de arquivos candidatos | Sem padrões conhecidos de chaves privadas, tokens Stripe/GitHub/AWS ou conteúdo dos projetos externos |
 
-Os comandos locais usaram a instalação existente do Node, que não estava disponível no PATH do sandbox. O runtime declarado para Functions e a versão configurada no CI são Node 24; a validação desse ambiente depende também da execução remota do CI.
+Os comandos locais usaram Node 20.20.2, que não estava disponível no PATH do sandbox. O runtime declarado para Functions e a versão configurada no CI são Node 24. O [CI remoto da primeira publicação](https://github.com/Abrahao02/Agendamento-medico/actions/runs/50893805411) passou com Node 24: lint, testes/cobertura e ambos os builds.
 
 ## Limites e pendências
 
@@ -40,3 +40,5 @@ Os comandos locais usaram a instalação existente do Node, que não estava disp
 Antes dos novos commits, `HEAD` e `origin/v9.0` apontavam para `ebc3389`. A comparação `HEAD...origin/main` retornou `0 2`; a main remota incluía o merge da v9.0. Nenhum pull ou merge foi aplicado.
 
 A entrega é publicada em `v10.0`, com commits separados para alterações funcionais existentes, configuração e documentação. O CI passa a validar essa branch com Node 24, sem jobs ativos de deploy. Consulte o resultado associado ao último commit em [GitHub Actions](https://github.com/Abrahao02/Agendamento-medico/actions?query=branch%3Av10.0).
+
+A conferência remota também identificou `firebase-hosting.yml`, um arquivo legado vazio que o GitHub classificou como workflow inválido. Um commit adicional o substitui por um build acionado somente por `workflow_dispatch`, sem etapa de deploy.

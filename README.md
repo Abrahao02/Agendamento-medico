@@ -108,7 +108,7 @@ npm run test:e2e -- src/__tests__/e2e/login.spec.js --project=chromium
 
 Revise os mocks e o isolamento antes de ampliar a execução. Alguns cenários de agendamento estão desabilitados e precisam de fixtures de um profissional e horários disponíveis. Não use serviços reais para criar dados durante testes automatizados.
 
-O workflow de CI valida `main`, `develop` e `v10.0`: lint, testes, cobertura, compilação do backend e build do frontend. O workflow não executa E2E nem publica automaticamente no Firebase.
+O workflow de CI valida `main`, `develop` e `v10.0`: lint, testes, cobertura, compilação do backend e build do frontend. O workflow não executa E2E nem publica automaticamente no Firebase. O workflow separado de Hosting permite somente um build manual, sem etapa de deploy.
 
 Os resultados e limites desta revisão estão no [registro de validação da v10.0](src/docs/ValidacaoV10.md).
 
