@@ -432,7 +432,7 @@ npm run test:ui
 
 **Executar e gerar cobertura:**
 ```bash
-npm run test:coverage
+npm run test:coverage -- --run
 ```
 
 Após gerar cobertura, um relatório HTML será criado em `coverage/index.html`.
@@ -507,7 +507,7 @@ O projeto segue uma abordagem incremental:
 ### Verificar Cobertura
 
 ```bash
-npm run test:coverage
+npm run test:coverage -- --run
 ```
 
 O relatório será gerado em `coverage/index.html`. Abra no navegador para visualizar:
@@ -618,7 +618,7 @@ it('deve mostrar erro quando login falha', () => { ... });
 1. ⏳ Aumentar cobertura para 60-70%
 2. ⏳ Implementar testes de regressão visual
 3. ⏳ Adicionar testes de carga
-4. ⏳ Integrar testes no CI/CD completo
+4. ✅ CI existente em `.github/workflows/ci.yml`: lint, testes/cobertura e builds para main, develop e v10.0; E2E separados, sem deploy automático
 
 ---
 
